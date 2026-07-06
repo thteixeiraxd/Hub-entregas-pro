@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hub PRO - Gestão de Frota</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg-dark: #09090b; --panel: #18181b; --accent: #10b981; }
+    body { font-family: 'Inter', sans-serif; background-color: var(--bg-dark); color: #f4f4f5; -webkit-tap-highlight-color: transparent; }
+    .glass { background: rgba(24, 24, 27, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+    .tab-content { display: none; animation: fadeIn 0.3s ease; }
+    .tab-content.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  </style>
+</head>
+<body class="relative pb-28"> <!-- Destravado para rolagem natural -->
+
+  <div class="px-4 pt-6" id="app-container">
+
+    <!-- ================= ABA 1: DASHBOARD ================= -->
+    <div id="tab-dashboard" class="tab-content active">
+      <div class="glass rounded-3xl p-6 mb-6 shadow-2xl relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10"></div>
+        <p class="text-[11px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Lucro Líquido</p>
+        <h1 class="text-4xl font-black text-white tracking-tight" id="dashLucro">R$ 0,00</h1>
+        <div class="grid grid-cols-2 gap-4 mt-6">
+          <div class="bg-zinc-900/50 p-3 rounded-2xl border border-zinc-800">
+            <p class="text-[10px] text-zinc-500 font-bold uppercase mb-1">Entradas</p>
+            <p class="text-lg font-bold text-emerald-400" id="dashEntradas">R$ 0,00</p>
+          </div>
+          <div class="bg-zinc-900/50 p-3 rounded-2xl border border-zinc-800">
+            <p class="text-[10px] text-zinc-500 font-bold uppercase mb-1">Despesas</p>
+            <p class="text-lg font-bold text-red-400" id="dashSaidas">R$ 0,00</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass rounded-3xl p-5 mb-6">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-bold text-zinc-200">Desempenho (7 Dias)</h2>
+        </div>
+        <div class="h-40 w-full relative">
+          <canvas id="financeChart"></canvas>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <button onclick="abrirModal('modalGanho')" class="bg-emerald-500 text-zinc-950 font-black py-4 rounded-2xl text-sm transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+          + Lançar Ganho
+        </button>
+        <button onclick="abrirModal('modalDespesa')" class="bg-zinc-800 text-white font-bold py-4 rounded-2xl border border-zinc-700 text-sm transition-all">
+          - Lançar Despesa
+        </button>
+      </div>
+
+      <div class="glass rounded-3xl p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-bold text-zinc-200">Meta Diária</h2>
+          <button onclick="editarMeta()" class="text-[10px] text-emerald-400 font-bold uppercase underline">Editar</button>
+        </div>
+        <div class="flex justify-between text-xs font-bold text-zinc-400 mb-2">
+          <span id="metaProgressoText">R$ 0 / R$ 100</span>
+          <span id="metaPercentText">0%</span>
+        </div>
+        <div class="w-full bg-zinc-900 rounded-full h-2.5 border border-zinc-800">
+          <div id="metaBar" class="bg-emerald-500 h-2.5 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= ABA 2: GARAGEM ================= -->
+    <div id="tab-garage" class="tab-content">
+      <div class="glass rounded-3xl p-6 mb-6">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <p class="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Setup Atual</p>
+            <h2 class="text-2xl font-black text-white" id="bikeName">Carregando...</h2>
+            <p class="text-xs font-medium text-emerald-400 mt-1" id="bikeSpecs">Carregando...</p>
+          </div>
+          <button onclick="abrirModal('modalBikeEdit')" class="bg-zinc-800 p-2 rounded-xl border border-zinc-700 text-zinc-300">⚙️</button>
+        </div>
+        <div class="grid grid-cols-2 gap-4 mt-4 border-t border-zinc-800/60 pt-4">
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase">KM Histórico</p>
+            <p class="text-lg font-bold text-white" id="bikeKmTotal">0.0 km</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-zinc-500 font-bold uppercase">Top Speed</p>
+            <p class="text-lg font-bold text-amber-400" id="bikeTopSpeed">0 km/h</p>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="text-sm font-bold text-zinc-200 mb-4 px-2">Desgaste de Componentes</h2>
+      <div id="componentList" class="space-y-3"></div>
+      
+      <button onclick="abrirModal('modalComponente')" class="w-full mt-4 bg-zinc-900 border border-zinc-800 border-dashed text-zinc-400 font-bold py-3 rounded-2xl text-sm transition-all">
+        + Adicionar Componente
+      </button>
+    </div>
+
+    <!-- ================= ABA 3: EXTRATO ================= -->
+    <div id="tab-history" class="tab-content">
+      <h2 class="text-2xl font-black text-white mb-6 px-2">Histórico</h2>
+      <div id="historicoList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ================= NAVEGAÇÃO ================= -->
+  <nav class="fixed bottom-0 left-0 w-full glass border-t border-zinc-800/50 pb-6 pt-3 px-6 z-40">
+    <div class="flex justify-between items-center max-w-md mx-auto">
+      <button onclick="changeTab('tab-dashboard', this)" class="nav-btn text-emerald-400 flex flex-col items-center gap-1 p-2 w-20">
+        <span class="text-xl">📊</span>
+        <span class="text-[10px] font-bold uppercase">Painel</span>
+      </button>
+      <button onclick="changeTab('tab-garage', this)" class="nav-btn text-zinc-500 flex flex-col items-center gap-1 p-2 w-20">
+        <span class="text-xl">🚲</span>
+        <span class="text-[10px] font-bold uppercase">Oficina</span>
+      </button>
+      <button onclick="changeTab('tab-history', this)" class="nav-btn text-zinc-500 flex flex-col items-center gap-1 p-2 w-20">
+        <span class="text-xl">📝</span>
+        <span class="text-[10px] font-bold uppercase">Extrato</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= MODAIS ================= -->
+  
+  <div id="modalGanho" class="fixed inset-0 bg-black/80 z-50 hidden flex-col justify-end">
+    <div class="bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-6 w-full max-w-md mx-auto">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-black text-white">Lançar Corrida</h2>
+        <button onclick="fecharModal('modalGanho')" class="text-zinc-500 text-xl font-bold">✕</button>
+      </div>
+      <form id="formGanho" class="space-y-4">
+        <select id="g_plataforma" class="w-full bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-white font-bold outline-none">
+          <option value="99Food">99Food</option>
+          <option value="iFood">iFood</option>
+          <option value="Rappi">Rappi</option>
+          <option value="Avulso">Avulso</option>
+        </select>
+        <div class="flex gap-3">
+          <input type="number" id="g_valor" step="0.01" placeholder="Valor (R$)" required class="w-1/2 bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-white font-bold outline-none">
+          <input type="number" id="g_km" step="0.1" placeholder="KM Rodado" required class="w-1/2 bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-white font-bold outline-none">
+        </div>
+        <button type="submit" class="w-full bg-emerald-500 text-zinc-950 font-black py-4 rounded-xl mt-2">Salvar Entrada</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalDespesa" class="fixed inset-0 bg-black/80 z-50 hidden flex-col justify-end">
+    <div class="bg-zinc-950 border-t border-zinc-800 rounded-t-3xl p-6 w-full max-w-md mx-auto">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-black text-red-400">Lançar Despesa</h2>
+        <button onclick="fecharModal('modalDespesa')" class="text-zinc-500 text-xl font-bold">✕</button>
+      </div>
+      <form id="formDespesa" class="space-y-4">
+        <select id="d_categoria" class="w-full bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-white font-bold outline-none">
+          <option value="Alimentação">Alimentação</option>
+          <option value="Manutenção">Manutenção</option>
+          <option value="Equipamentos">Equipamentos</option>
+          <option value="Outros">Outros</option>
+        </select>
+        <input type="number" id="d_valor" step="0.01" placeholder="Valor (R$)" required class="w-full bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-white font-bold outline-none focus:border-red-500">
+        <button type="submit" class="w-full bg-red-500 text-white font-black py-4 rounded-xl mt-2">Registrar Saída</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalBikeEdit" class="fixed inset-0 bg-black/80 z-50 hidden flex-col justify-center px-4">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-3xl p-6 w-full max-w-md mx-auto">
+      <h2 class="text-xl font-black text-white mb-4">Editar Setup</h2>
+      <form id="formBike" class="space-y-3">
+        <input type="text" id="b_nome" placeholder="Ex: Caloi Velox" class="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl text-white font-bold outline-none">
+        <input type="text" id="b_pneu" placeholder="Ex: Pneus 29x2.10" class="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl text-white font-bold outline-none">
+        <input type="number" id="b_speed" placeholder="Velocidade Máx (km/h)" class="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl text-white font-bold outline-none">
+        <button type="submit" class="w-full bg-white text-zinc-950 font-black py-3 rounded-xl mt-2">Salvar</button>
+        <button type="button" onclick="fecharModal('modalBikeEdit')" class="w-full text-zinc-500 font-bold py-2 mt-2">Cancelar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalComponente" class="fixed inset-0 bg-black/80 z-50 hidden flex-col justify-center px-4">
+    <div class="bg-zinc-950 border border-zinc-800 rounded-3xl p-6 w-full max-w-md mx-auto">
+      <h2 class="text-xl font-black text-white mb-4">Nova Peça</h2>
+      <form id="formAddComp" class="space-y-3">
+        <input type="text" id="c_nome" placeholder="Ex: Pastilha Traseira" required class="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl text-white font-bold outline-none">
+        <input type="number" id="c_km" placeholder="Vida útil (Ex: 500 km)" required class="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl text-white font-bold outline-none">
+        <button type="submit" class="w-full bg-emerald-500 text-zinc-950 font-black py-3 rounded-xl mt-2">Adicionar</button>
+        <button type="button" onclick="fecharModal('modalComponente')" class="w-full text-zinc-500 font-bold py-2 mt-2">Cancelar</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function getSafeData(key, def) {
+      try { const val = localStorage.getItem(key); return val ? JSON.parse(val) : def; } catch (e) { return def; }
+    }
+    function setSafeData(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { }
+    }
+    function parseSafeNum(val) {
+      if(!val) return 0;
+      const num = parseFloat(val.toString().replace(',', '.'));
+      return isNaN(num) ? 0 : num;
+    }
+
+    let state = {
+      transacoes: getSafeData('pro_trans_v2', []),
+      componentes: getSafeData('pro_comp_v2', [
+        { id: 1, nome: "Corrente", maxKm: 1500, trocadoEmKm: 0 },
+        { id: 2, nome: "Pastilhas", maxKm: 500, trocadoEmKm: 0 }
+      ]),
+      bike: getSafeData('pro_bike_v2', { nome: "Caloi Velox", spec: "29x2.10", topSpeed: 40 }),
+      metaDiaria: parseSafeNum(getSafeData('pro_meta_v2', 100))
+    };
+
+    let chartInstance = null;
+
+    function salvarEstado() {
+      setSafeData('pro_trans_v2', state.transacoes);
+      setSafeData('pro_comp_v2', state.componentes);
+      setSafeData('pro_bike_v2', state.bike);
+      setSafeData('pro_meta_v2', state.metaDiaria);
+      renderUI();
+    }
+
+    function renderUI() {
+      const hojeStr = new Date().toLocaleDateString('pt-BR');
+      
+      const ganhos = state.transacoes.filter(t => t.tipo === 'ganho');
+      const despesas = state.transacoes.filter(t => t.tipo === 'despesa');
+      
+      const ganhosHoje = ganhos.filter(t => t.dia === hojeStr).reduce((acc, c) => acc + c.valor, 0);
+      const entradasTotais = ganhos.reduce((acc, c) => acc + c.valor, 0);
+      const saidasTotais = despesas.reduce((acc, c) => acc + c.valor, 0);
+      const lucroLiquido = entradasTotais - saidasTotais;
+      const kmTotal = ganhos.reduce((acc, c) => acc + c.km, 0);
+
+      document.getElementById('dashLucro').innerText = `R$ ${lucroLiquido.toFixed(2).replace('.',',')}`;
+      document.getElementById('dashLucro').className = `text-4xl font-black tracking-tight ${lucroLiquido >= 0 ? 'text-white' : 'text-red-400'}`;
+      document.getElementById('dashEntradas').innerText = `R$ ${entradasTotais.toFixed(2).replace('.',',')}`;
+      document.getElementById('dashSaidas').innerText = `R$ ${saidasTotais.toFixed(2).replace('.',',')}`;
+
+      let pMeta = Math.min((ganhosHoje / (state.metaDiaria || 1)) * 100, 100);
+      document.getElementById('metaBar').style.width = `${pMeta}%`;
+      document.getElementById('metaProgressoText').innerText = `R$ ${ganhosHoje.toFixed(0)} / R$ ${state.metaDiaria.toFixed(0)}`;
+      document.getElementById('metaPercentText').innerText = `${Math.floor(pMeta)}%`;
+
+      document.getElementById('bikeName').innerText = state.bike.nome;
+      document.getElementById('bikeSpecs').innerText = state.bike.spec;
+      document.getElementById('bikeTopSpeed').innerText = `${state.bike.topSpeed} km/h`;
+      document.getElementById('bikeKmTotal').innerText = `${kmTotal.toFixed(1)} km`;
+      document.getElementById('b_nome').value = state.bike.nome;
+      document.getElementById('b_pneu').value = state.bike.spec;
+      document.getElementById('b_speed').value = state.bike.topSpeed;
+
+      document.getElementById('componentList').innerHTML = state.componentes.map(comp => {
+        const kmRodado = kmTotal - comp.trocadoEmKm;
+        const p = Math.min((kmRodado / comp.maxKm) * 100, 100);
+        const cor = p > 90 ? 'bg-red-500' : (p > 70 ? 'bg-amber-500' : 'bg-emerald-500');
+        
+        return `
+          <div class="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
+            <div class="flex justify-between items-center mb-2">
+              <span class="font-bold text-sm text-zinc-200">${comp.nome}</span>
+              <span class="text-xs font-bold ${p > 90 ? 'text-red-400' : 'text-zinc-500'}">${kmRodado.toFixed(0)} / ${comp.maxKm}</span>
+            </div>
+            <div class="w-full bg-zinc-950 rounded-full h-1.5 mb-3"><div class="${cor} h-1.5 rounded-full" style="width: ${p}%"></div></div>
+            <button onclick="trocarPeca(${comp.id}, ${kmTotal})" class="w-full py-2 rounded-lg bg-zinc-800 text-[10px] uppercase font-bold text-zinc-400">Registrar Troca</button>
+          </div>
+        `;
+      }).join('') || '<p class="text-zinc-500 text-sm">Nenhuma peça cadastrada.</p>';
+
+      document.getElementById('historicoList').innerHTML = state.transacoes.slice().reverse().map(t => {
+        const isG = t.tipo === 'ganho';
+        return `
+          <div class="flex justify-between items-center bg-zinc-900 border border-zinc-800 p-4 rounded-xl">
+            <div>
+              <p class="font-bold text-sm text-zinc-200">${isG ? t.plat : t.cat}</p>
+              <p class="text-[10px] text-zinc-500">${new Date(t.data).toLocaleDateString('pt-BR')} ${isG ? `• ${t.km.toFixed(1)} km` : ''}</p>
+            </div>
+            <span class="font-black ${isG ? 'text-emerald-400' : 'text-red-400'}">${isG ? '+' : '-'} R$ ${t.valor.toFixed(2)}</span>
+          </div>
+        `;
+      }).join('') || '<p class="text-zinc-500 text-sm">Nenhum registro ainda.</p>';
+
+      updateChart();
+    }
+
+    function updateChart() {
+      if(typeof Chart === 'undefined') return;
+      const ctx = document.getElementById('financeChart');
+      const dias = {};
+      for(let i=6; i>=0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        dias[d.toLocaleDateString('pt-BR').substring(0,5)] = 0;
+      }
+      
+      state.transacoes.filter(t => t.tipo === 'ganho').forEach(t => {
+        const d = new Date(t.data).toLocaleDateString('pt-BR').substring(0,5);
+        if(dias[d] !== undefined) dias[d] += t.valor;
+      });
+
+      if(chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: Object.keys(dias),
+          datasets: [{ data: Object.values(dias), borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 3, fill: true, tension: 0.4 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+      });
+    }
+
+    function trocarPeca(id, kmTotal) {
+      if(confirm('Peça substituída? O contador dela será zerado.')) {
+        state.componentes.find(c => c.id === id).trocadoEmKm = kmTotal;
+        salvarEstado();
+      }
+    }
+    
+    function editarMeta() {
+      const novaMeta = prompt("Meta Diária (R$):", state.metaDiaria);
+      if(novaMeta) {
+        state.metaDiaria = parseSafeNum(novaMeta);
+        salvarEstado();
+      }
+    }
+
+    function changeTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(e => { e.classList.remove('text-emerald-400'); e.classList.add('text-zinc-500'); });
+      btn.classList.replace('text-zinc-500', 'text-emerald-400');
+    }
+
+    function abrirModal(id) { document.getElementById(id).classList.replace('hidden', 'flex'); }
+    function fecharModal(id) { document.getElementById(id).classList.replace('flex', 'hidden'); }
+
+    document.getElementById('formGanho').onsubmit = (e) => {
+      e.preventDefault();
+      state.transacoes.push({
+        id: Date.now(), tipo: 'ganho',
+        valor: parseSafeNum(document.getElementById('g_valor').value),
+        km: parseSafeNum(document.getElementById('g_km').value),
+        plat: document.getElementById('g_plataforma').value,
+        data: new Date().toISOString(), dia: new Date().toLocaleDateString('pt-BR')
+      });
+      fecharModal('modalGanho'); e.target.reset(); salvarEstado();
+    };
+
+    document.getElementById('formDespesa').onsubmit = (e) => {
+      e.preventDefault();
+      state.transacoes.push({
+        id: Date.now(), tipo: 'despesa',
+        valor: parseSafeNum(document.getElementById('d_valor').value),
+        cat: document.getElementById('d_categoria').value,
+        data: new Date().toISOString(), dia: new Date().toLocaleDateString('pt-BR')
+      });
+      fecharModal('modalDespesa'); e.target.reset(); salvarEstado();
+    };
+
+    document.getElementById('formBike').onsubmit = (e) => {
+      e.preventDefault();
+      state.bike.nome = document.getElementById('b_nome').value;
+      state.bike.spec = document.getElementById('b_pneu').value;
+      state.bike.topSpeed = parseSafeNum(document.getElementById('b_speed').value);
+      fecharModal('modalBikeEdit'); salvarEstado();
+    };
+
+    document.getElementById('formAddComp').onsubmit = (e) => {
+      e.preventDefault();
+      const kmTotal = state.transacoes.filter(t => t.tipo === 'ganho').reduce((acc, c) => acc + c.km, 0);
+      state.componentes.push({
+        id: Date.now(),
+        nome: document.getElementById('c_nome').value,
+        maxKm: parseSafeNum(document.getElementById('c_km').value),
+        trocadoEmKm: kmTotal 
+      });
+      fecharModal('modalComponente'); e.target.reset(); salvarEstado();
+    };
+
+    renderUI();
+  </script>
+</body>
+</html>
